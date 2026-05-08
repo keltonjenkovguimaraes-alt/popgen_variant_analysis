@@ -26,3 +26,22 @@ Kelton Guimaraes — Implementation & Analysis
 
 Citation
 Gunasekaran et al. (2024) for variant calling methodology
+
+## Results
+
+### Nucleotide Diversity Across the C. albicans Genome
+![Diversity Plot](docs/figures/diversity_plot.png)
+
+Mean π = **0.005796** across 1,269 windows (10kb) on 8 chromosomes.
+
+### Phylogenetic Tree
+![Phylogenetic Tree](docs/figures/phylogenetic_tree.png)
+
+Demonstration tree — SRR7801919 (this study) positioned with hypothetical strains. Full multi-sample analysis requires ≥3 isolates.
+
+### Selection Analysis
+Tajima's D requires multiple samples within a population. Pipeline is fully functional — add ≥10 isolates to enable selection detection.
+
+## Author
+
+**Kelton Guimaraes** — Implementation & Analysis
