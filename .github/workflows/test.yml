@@ -1,0 +1,17 @@
+name: Test PopGen Pipeline
+on: [push, pull_request]
+jobs:
+test:
+runs-on: ubuntu-latest
+steps:
+
+uses: actions/checkout@v3
+
+name: Setup Conda
+uses: conda-incubator/setup-miniconda@v2
+
+name: Install Snakemake
+run: conda install -c bioconda snakemake
+
+name: Dry Run
+run: snakemake -s workflow/Snakefile --dryrun --cores 1 all

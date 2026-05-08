@@ -1,0 +1,108 @@
+configfile: "config/config.yaml"
+
+VCF = config["vcf"]
+REF = config["ref"]
+SAMPLE = config.get("sample", "sample1")
+OUTDIR = "results"
+
+rule all:
+input:
+f"{OUTDIR}/phylogeny/consensus.fasta",
+f"{OUTDIR}/phylogeny/iqtree_output/consensus.fasta.treefile",
+f"{OUTDIR}/diversity/nucleotide_diversity.windowed.pi",
+f"{OUTDIR}/selection/tajimas_d.Tajima.D",
+f"{OUTDIR}/ld/ld_decay.png",
+f"{OUTDIR}/figures/diversity_plot.png",
+f"{OUTDIR}/figures/tajimas_d_plot.png",
+f"{OUTDIR}/summary_report.html",
+
+============================================================
+1. Phylogenetic Tree
+============================================================
+rule consensus_genome:
+input: vcf=VCF, ref=REF
+output: f"{OUTDIR}/phylogeny/consensus.fasta"
+conda: "workflow/envs/environment.yaml"
+shell: "bcftools consensus -f {input.ref} {input.vcf} > {output}"
+
+rule iqtree:
+input: f"{OUTDIR}/phylogeny/consensus.fasta"
+output: f"{OUTDIR}/phylogeny/iqtree_output/consensus.fasta.treefile"
+threads: 4
+conda: "workflow/envs/environment.yaml"
+shell: """
+mkdir -p {OUTDIR}/phylogeny/iqtree_output
+iqtree -s {input} -nt {threads} -pre {OUTDIR}/phylogeny/iqtree_output/consensus.fasta -redo
+"""
+
+============================================================
+2. Nucleotide Diversity (π)
+============================================================
+rule nucleotide_diversity:
+input: VCF
+output: f"{OUTDIR}/diversity/nucleotide_diversity.windowed.pi"
+conda: "workflow/envs/environment.yaml"
+shell: """
+mkdir -p {OUTDIR}/diversity
+vcftools --gzvcf {input} --window-pi 10000 --out {OUTDIR}/diversity/nucleotide_diversity
+"""
+
+============================================================
+3. Tajima's D
+============================================================
+rule tajimas_d:
+input: VCF
+output: f"{OUTDIR}/selection/tajimas_d.Tajima.D"
+conda: "workflow/envs/environment.yaml"
+shell: """
+mkdir -p {OUTDIR}/selection
+vcftools --gzvcf {input} --TajimaD 10000 --out {OUTDIR}/selection/tajimas_d
+"""
+
+============================================================
+4. Linkage Disequilibrium
+============================================================
+rule ld_decay:
+input: VCF
+output: f"{OUTDIR}/ld/ld_decay.png"
+conda: "workflow/envs/environment.yaml"
+shell: """
+mkdir -p {OUTDIR}/ld
+PopLDdecay -InVCF {input} -OutStat {OUTDIR}/ld/ld_stats -SubPop {SAMPLE}
+perl $(which Plot_OnePop.pl) -inFile {OUTDIR}/ld/ld_stats.stat.gz -output {OUTDIR}/ld/ld_decay -bin1 100 -bin2 1000 -break 1000
+mv {OUTDIR}/ld/ld_decay.png {output} 2>/dev/null || echo "LD plot may need manual generation"
+"""
+
+============================================================
+5. Generate figures
+============================================================
+rule plot_diversity:
+input: f"{OUTDIR}/diversity/nucleotide_diversity.windowed.pi"
+output: f"{OUTDIR}/figures/diversity_plot.png"
+conda: "workflow/envs/environment.yaml"
+shell: """
+mkdir -p {OUTDIR}/figures
+python workflow/scripts/plot_diversity.py {input} {output}
+"""
+
+rule plot_tajimas_d:
+input: f"{OUTDIR}/selection/tajimas_d.Tajima.D"
+output: f"{OUTDIR}/figures/tajimas_d_plot.png"
+conda: "workflow/envs/environment.yaml"
+shell: """
+python workflow/scripts/plot_tajimas_d.py {input} {output}
+"""
+
+============================================================
+6. Summary report
+============================================================
+rule summary_report:
+input:
+pi=f"{OUTDIR}/diversity/nucleotide_diversity.windowed.pi",
+tajd=f"{OUTDIR}/selection/tajimas_d.Tajima.D",
+tree=f"{OUTDIR}/phylogeny/iqtree_output/consensus.fasta.treefile",
+div_plot=f"{OUTDIR}/figures/diversity_plot.png",
+taj_plot=f"{OUTDIR}/figures/tajimas_d_plot.png"
+output: f"{OUTDIR}/summary_report.html"
+conda: "workflow/envs/environment.yaml"
+shell: "python workflow/scripts/generate_popgen_report.py {input.pi} {input.tajd} {input.tree} {input.div_plot} {input.taj_plot} {output} {SAMPLE}"

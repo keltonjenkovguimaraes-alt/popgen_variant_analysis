@@ -1,0 +1,4 @@
+vcf: "/home/kelton/microbial_variant_calling/results/variants/final/SRR7801919.filtered_snps_final.vcf.gz"
+ref: "/home/kelton/microbial_variant_calling/data/reference/reference.fasta"
+sample: "SRR7801919"
+organism: "Candida albicans"
